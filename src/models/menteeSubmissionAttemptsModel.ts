@@ -58,6 +58,11 @@ export const MenteeSubmissionAttempts = sequelize.define('mentee_submission_atte
     },
     observation_id: {
         type: DataTypes.STRING(250),
+    },
+    solution_type: {
+        type: DataTypes.STRING(250),
+        allowNull: false,
+        defaultValue: '',
     }
 
 });
