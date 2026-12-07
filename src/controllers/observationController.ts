@@ -83,11 +83,15 @@ const updateMenteeObservationDetails = async (mentoring_relationship_id: string,
         return false
     }
 }
-const insertMenteeAttemptDetails = async (mentor_id: string, mentee_id: string, mentoring_relationship_id: string, solution_id: string, submission_id: string, attempt_serial_number: number, user_submission: any, observation_id: string) => {
+const insertMenteeAttemptDetails = async (mentor_id: string, mentee_id: string, mentoring_relationship_id: string, solution_id: string, submission_id: string, attempt_serial_number: number, user_submission: any, observation_id: string, solution_type?: string) => {
     try {
         logger.info("Inside insertMenteeAttemptDetails")
-        logger.info(mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempt_serial_number, user_submission, observation_id)
-        const attemptInstance = await MenteeSubmissionAttempts.create({ mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempt_serial_number, user_submission, observation_id });
+        logger.info(mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempt_serial_number, user_submission, observation_id, solution_type)
+        const attemptInstance = await MenteeSubmissionAttempts.create({
+            mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempt_serial_number, user_submission, observation_id,
+            // Only set solution_type when the request sent one; otherwise the column default ('') applies
+            ...(solution_type ? { solution_type } : {})
+        });
         if (attemptInstance) {
             logger.info("Attempt insertion successfull for observation submission")
             return true
@@ -99,6 +103,7 @@ const insertMenteeAttemptDetails = async (mentor_id: string, mentee_id: string, 
         return false
     }
 }
+
 const updateMenteeAttemptDetails = async (submission_id: string, details: any) => {
     logger.info("Inside updateMenteeAttemptDetails")
     const result = await MenteeSubmissionAttempts.update(
@@ -409,10 +414,12 @@ const checkSubmissionEligibilty = async (solution_id: string, mentoring_relation
 }
 export const submitObservation = async (req: any, res: any) => {
     try {
-        let { mentee_id, mentor_id, solution_id, submission_id, attempted_count, mentoring_relationship_id, submission_data, observation_id } = req.body;
+        let { mentee_id, mentor_id, solution_id, submission_id, attempted_count, mentoring_relationship_id, submission_data, observation_id, solution_type } = req.body;
         if (!observation_id) {
             observation_id = "NA"
         }
+        // Optional: only stored when the request sends a non-empty string
+        solution_type = typeof solution_type === "string" && solution_type.trim() ? solution_type.trim() : undefined;
         if (!checkSubmissionEligibilty(solution_id, mentoring_relationship_id, req)) {
             return res.status(404).json({
                 "message": "Mentee not allowed for submission"
@@ -435,7 +442,7 @@ export const submitObservation = async (req: any, res: any) => {
 
             })
             logger.info(menteeObservationUpdationStatus)
-            const insertionStatus = insertMenteeAttemptDetails(mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempted_count, submission_data, observation_id)
+            const insertionStatus = insertMenteeAttemptDetails(mentor_id, mentee_id, mentoring_relationship_id, solution_id, submission_id, attempted_count, submission_data, observation_id, solution_type)
             logger.info(insertionStatus)
 
             if (await menteeObservationUpdationStatus && await insertionStatus) {
